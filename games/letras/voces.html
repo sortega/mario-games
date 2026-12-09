@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Voces grabadas</title>
+    <style>
+      body { font: 18px Arial, sans-serif; margin: 24px; color: #4a2e00; background: #fffaf0; }
+      button { font: inherit; padding: 6px 14px; margin: 3px 0; border-radius: 10px; border: 2px solid #d9a94a; background: #fff; cursor: pointer; }
+      button:hover { background: #ffe9b8; }
+      li { list-style: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Voces grabadas</h1>
+    <p id="summary"></p>
+    <ul id="list"></ul>
+    <script type="module">
+      // Review page (development only): every recorded phrase with a play button.
+      const manifest = await (await fetch('./audio/manifest.json')).json();
+      const entries = Object.entries(manifest);
+      document.getElementById('summary').textContent = `${entries.length} frases con clip. Pulsa para escuchar.`;
+      let player = null;
+      document.getElementById('list').append(
+        ...entries.map(([text, file]) => {
+          const li = document.createElement('li');
+          const button = document.createElement('button');
+          button.textContent = `▶ ${text}`;
+          button.addEventListener('click', () => {
+            player?.pause();
+            player = new Audio(`./audio/${file}`);
+            player.play();
+          });
+          li.append(button);
+          return li;
+        }),
+      );
+    </script>
+  </body>
+</html>

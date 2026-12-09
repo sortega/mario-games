@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Drone</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #10162b; overflow: hidden; }
+      #game { width: 100vw; height: 100vh; }
+      .hud {
+        position: fixed;
+        left: 0;
+        right: 0;
+        text-align: center;
+        pointer-events: none;
+        color: #fff;
+        font: bold clamp(10px, 1.7vw, 18px) 'Courier New', monospace;
+        text-shadow: 2px 0 #1b2440, -2px 0 #1b2440, 0 2px #1b2440, 0 -2px #1b2440;
+      }
+      #help { top: 8px; }
+      #sound-hint { bottom: 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="help" class="hud">ARROWS: fly &nbsp; ENTER: on/off &nbsp; GAMEPAD: stick to fly, any button on/off &nbsp; FLY UP TO REACH THE MOON!</div>
+    <div id="sound-hint" class="hud">Press any key or click to turn the sound on</div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
