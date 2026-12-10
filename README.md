@@ -21,7 +21,9 @@ The home page (`index.html`) links to each game.
 ## Controls
 
 - **Drone**: arrow keys or a gamepad stick to fly, Enter (or any gamepad button) to switch the motor on and off.
-- **Letras**: press the letter on the keyboard. The gear button opens the settings, where you choose which letters are practised and can reset progress.
+- **Letras**: press the letter on the keyboard. After the question has been said three times, or after two wrong keys, a tip appears: the letter itself and a small on-screen keyboard with its key lit up. Each letter starts with one example word and gains more as it is answered right. The gear button opens the settings, where you choose which letters are practised and can reset progress.
+
+Both games have a full-screen button in the bottom right corner. While a game is full screen the screen is kept awake (no screensaver or dimming), in browsers that support the Screen Wake Lock.
 
 Letras saves its progress in the browser's `localStorage`.
 

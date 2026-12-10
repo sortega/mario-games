@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { sfx, Motor, unlockAudio, audioReady } from './sfx.js';
+import { addFullscreenButton } from '../shared/fullscreen.js';
 
 const W = 960;
 const H = 540;
@@ -672,6 +673,8 @@ class DroneScene extends Phaser.Scene {
     this.soundHint.hidden = audioReady();
   }
 }
+
+addFullscreenButton();
 
 new Phaser.Game({
   type: Phaser.AUTO,

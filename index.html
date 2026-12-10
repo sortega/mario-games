@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mario's Games</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>" />
+    <script>
+      // Some servers (Vite's among them) answer any address they don't know with
+      // this page. From such an address the relative links below point nowhere,
+      // so go to the real home page first.
+      if (!/^\/(index\.html)?$/.test(location.pathname)) location.replace('/');
+    </script>
     <style>
       body {
         margin: 0;

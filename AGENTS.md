@@ -22,17 +22,19 @@ Small browser games for a young child. Phaser 4 + Vite, plain JavaScript (ES mod
   - `art.js` — hand-drawn pictures for words that have no emoji
   - `audio/` — recorded mp3 clips plus `manifest.json` (phrase -> file); generated, committed
   - `voces.html` — dev-only page to listen to every clip
+- `games/shared/fullscreen.js` — the full-screen button (also keeps the screen awake while full screen); every game calls `addFullscreenButton()`
 - `scripts/generate-voices.mjs` — records the clips with ElevenLabs
 
 ## Adding a game
 
 1. Create `games/<name>/index.html` and `main.js`.
-2. Add the HTML entry to `rollupOptions.input` in `vite.config.js`, or the build will skip it.
-3. Link it from the root `index.html`.
+2. Call `addFullscreenButton()` from `../shared/fullscreen.js` in `main.js`.
+3. Add the HTML entry to `rollupOptions.input` in `vite.config.js`, or the build will skip it.
+4. Link it from the root `index.html`.
 
 ## Conventions
 
-- Games share nothing but the Phaser dependency; keep each one self-contained in its folder.
+- Games share nothing but the Phaser dependency and `games/shared/`; keep each one self-contained in its folder.
 - Canvas size is 960x540. Tunable numbers live as named constants at the top of the file, with a short comment.
 - Comments are plain and explain why, written so a non-expert can follow them. Match that style.
 - Drone is in English; Letras's on-screen text and speech are in Spanish (code and comments stay in English).

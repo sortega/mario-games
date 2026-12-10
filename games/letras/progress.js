@@ -7,7 +7,7 @@
 // (they are multiplied by FORGET on every new answer), so the belief follows
 // how the child is doing lately rather than their whole history.
 
-import { LETTER_NAMES } from './words.js';
+import { LETTER_NAMES, WORDS } from './words.js';
 
 const STORAGE_KEY = 'mario-games.letras.v1';
 
@@ -29,9 +29,14 @@ const FORGET = 0.92; // weight kept by past answers each time a new one arrives
 const PRIOR = 0.5; // Beta(0.5, 0.5): "we know nothing yet"
 const RANDOM_PICK = 0.2; // share of questions chosen purely at random
 const RECENCY_PENALTY = [0.3, 0.15]; // for the letter asked 2 and 3 questions ago
+// Each letter starts with a single example word. Another one is added every
+// time the letter is answered right first time this many times in a row.
+const UNLOCK_STREAK = 3;
+
+const exampleCount = (letter) => WORDS.filter((w) => w.letter === letter).length;
 
 function freshLetter(letter) {
-  return { right: 0, wrong: 0, tries: 0, learned: false, inScope: INITIAL.includes(letter), manualOff: false };
+  return { right: 0, wrong: 0, tries: 0, streak: 0, examples: 1, learned: false, inScope: INITIAL.includes(letter), manualOff: false };
 }
 
 function freshState() {
@@ -46,9 +51,10 @@ function load() {
       const s = saved?.letters?.[letter];
       if (!s) continue;
       const target = state.letters[letter];
-      for (const field of ['right', 'wrong', 'tries']) {
+      for (const field of ['right', 'wrong', 'tries', 'streak']) {
         if (Number.isFinite(s[field]) && s[field] >= 0) target[field] = s[field];
       }
+      if (Number.isInteger(s.examples) && s.examples >= 1) target.examples = Math.min(s.examples, exampleCount(letter));
       target.inScope = Boolean(s.inScope);
       target.learned = Boolean(s.learned);
       target.manualOff = Boolean(s.manualOff);
@@ -88,6 +94,11 @@ export function info(letter) {
   };
 }
 
+// How many of the letter's example words are in use so far (the first ones in words.js).
+export function examplesFor(letter) {
+  return state.letters[letter].examples;
+}
+
 export function scope() {
   return ALPHABET.filter((l) => state.letters[l].inScope);
 }
@@ -100,6 +111,11 @@ export function record(letter, correct) {
   s.right = s.right * FORGET + (correct ? 1 : 0);
   s.wrong = s.wrong * FORGET + (correct ? 0 : 1);
   s.tries += 1;
+  s.streak = correct ? s.streak + 1 : 0;
+  if (s.streak >= UNLOCK_STREAK && s.examples < exampleCount(letter)) {
+    s.examples += 1;
+    s.streak = 0; // the new example has to be consolidated too before the next one
+  }
   if (level(s) >= LEARNED) s.learned = true;
   else if (level(s) < RELAPSE) s.learned = false;
   save();

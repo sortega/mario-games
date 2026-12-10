@@ -5,17 +5,37 @@ import { ART } from './art.js';
 import { sfx, say, stopSpeaking, canSpeak, unlockAudio } from './sound.js';
 import * as progress from './progress.js';
 import { initSettings, isSettingsOpen } from './settings.js';
+import { addFullscreenButton } from '../shared/fullscreen.js';
 
 const W = 960;
 const H = 540;
 const CARD = { x: W / 2, y: 205, size: 300 };
 const REPEAT_MS = 7000; // say the question again after this long with no key pressed
-const HINT_AFTER_MISSES = 2; // show the letter after this many wrong keys
+// The tip (the letter, and where it is on the keyboard) is given away after the
+// question has been said this many times, or after this many wrong keys.
+const TIP_AFTER_PROMPTS = 3;
+const TIP_AFTER_MISSES = 2;
+const TIP_DELAY_MS = 2500; // wait after the last prompt starts, so the tip comes once it has been heard
 const FONT = 'Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
 const GREEN = '#2e9e3f';
 const RED = '#d93025';
 const BLUE = '#2767c9';
+
+// The little keyboard shown as part of the tip: only the letter keys, laid out like a
+// Spanish keyboard. Each row starts a bit further right, as on a real one.
+const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM'];
+const KEY = { w: 44, h: 32, gap: 5, left: 238, top: 372, stagger: [0, 0.25, 0.75] };
+
+// Top-left corner of a letter's key.
+function keyPosition(letter) {
+  const row = KEY_ROWS.findIndex((keys) => keys.includes(letter));
+  const column = KEY_ROWS[row].indexOf(letter);
+  return {
+    x: KEY.left + (column + KEY.stagger[row]) * (KEY.w + KEY.gap),
+    y: KEY.top + row * (KEY.h + KEY.gap),
+  };
+}
 
 // Turns one character into a letter of the Spanish alphabet (á -> A), or null.
 function letterOf(character) {
@@ -25,10 +45,15 @@ function letterOf(character) {
 }
 
 // Turns a pressed key into a letter of the Spanish alphabet, or null.
+// Shift and Caps Lock make no difference. Neither do Ctrl and Option (Alt),
+// which small hands often lean on: Option turns the letter into a symbol
+// (Option+M is "µ"), so when the key does not say a letter we go by which
+// physical key it was.
 function letterFromKey(event) {
-  if (event.ctrlKey || event.metaKey || event.altKey) return null;
-  if (typeof event.key !== 'string' || event.key.length !== 1) return null;
-  return letterOf(event.key);
+  if (event.metaKey) return null; // Cmd/Windows key: leave browser shortcuts alone
+  const typed = typeof event.key === 'string' && event.key.length === 1 ? letterOf(event.key) : null;
+  if (typed) return typed;
+  return /^Key[A-Z]$/.test(event.code ?? '') ? event.code[3] : null;
 }
 
 class LettersScene extends Phaser.Scene {
@@ -41,9 +66,14 @@ class LettersScene extends Phaser.Scene {
     this.mode = 'ask'; // 'ask' = normal question, 'intro' = presenting a new letter
     this.score = 0;
     this.current = null; // { letter, word, picture }
-    this.misses = 0;
+    this.prompts = 0; // times the current question has been said
+    this.misses = 0; // wrong keys for the current question
+    this.tipTimer = null;
+    this.hinted = false; // the answer is on screen
+    this.recorded = false; // this question already counted for the progress
     this.recent = []; // letters asked, newest first
     this.lastPicture = {}; // letter -> last picture used, to vary the examples
+    this.examplesSeen = {}; // letter -> how many examples it had last time it came up
     this.picture = null;
     this.repeatTimer = null;
     this.nextTimer = null;
@@ -68,13 +98,13 @@ class LettersScene extends Phaser.Scene {
 
     // the pressed letter with its tick or cross
     this.feedback = this.add
-      .text(W / 2, 425, '', { fontFamily: FONT, fontSize: '88px', fontStyle: 'bold', padding: { x: 10, y: 10 } })
+      .text(165, CARD.y + 95, '', { fontFamily: FONT, fontSize: '88px', fontStyle: 'bold', padding: { x: 10, y: 10 } })
       .setOrigin(0.5);
     // small line of text under it (start message, the word once guessed)
     this.caption = this.add
-      .text(W / 2, 505, 'Pulsa una tecla para empezar', {
+      .text(W / 2, 512, 'Pulsa una tecla para empezar', {
         fontFamily: FONT,
-        fontSize: '34px',
+        fontSize: '30px',
         fontStyle: 'bold',
         color: '#7a4b00',
       })
@@ -97,6 +127,30 @@ class LettersScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setAngle(-10)
+      .setVisible(false);
+
+    // the keyboard, with the key to press lit up. Only shown as a tip.
+    const keys = this.add.graphics();
+    this.keyboard = this.add.container(0, 0, [keys]).setVisible(false);
+    for (const letter of KEY_ROWS.join('')) {
+      const { x, y } = keyPosition(letter);
+      keys.fillStyle(0xd9a94a);
+      keys.fillRoundedRect(x + 2, y + 3, KEY.w, KEY.h, 8);
+      keys.fillStyle(0xffffff);
+      keys.fillRoundedRect(x, y, KEY.w, KEY.h, 8);
+      this.keyboard.add(
+        this.add
+          .text(x + KEY.w / 2, y + KEY.h / 2, letter, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#7a4b00' })
+          .setOrigin(0.5),
+      );
+    }
+    this.keyLight = this.add.graphics().setVisible(false);
+    this.keyLight.fillStyle(0x2767c9);
+    this.keyLight.fillRoundedRect(-KEY.w / 2 - 3, -KEY.h / 2 - 3, KEY.w + 6, KEY.h + 6, 10);
+    this.tweens.add({ targets: this.keyLight, alpha: 0.45, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.keyLabel = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: '#ffffff' })
+      .setOrigin(0.5)
       .setVisible(false);
 
     this.showPicture('🔤');
@@ -135,9 +189,18 @@ class LettersScene extends Phaser.Scene {
     this.tweens.add({ targets: this.picture, scale, duration: 300, ease: 'Back.easeOut' });
   }
 
+  // Shows the letter next to the picture and the keyboard with its key lit up
+  // (or hides both, with an empty letter).
   showHint(letter) {
+    this.hinted = Boolean(letter);
     this.hintBig.setText(letter);
     this.hintSmall.setText(letter.toLowerCase());
+    for (const part of [this.keyboard, this.keyLight, this.keyLabel]) part.setVisible(this.hinted);
+    if (letter) {
+      const { x, y } = keyPosition(letter);
+      this.keyLight.setPosition(x + KEY.w / 2, y + KEY.h / 2);
+      this.keyLabel.setPosition(x + KEY.w / 2, y + KEY.h / 2).setText(letter);
+    }
     if (letter) {
       for (const text of [this.hintBig, this.hintSmall]) {
         text.setScale(0);
@@ -146,11 +209,14 @@ class LettersScene extends Phaser.Scene {
     }
   }
 
-  // A random example for the letter, different from the last one used for it.
+  // An example for the letter, out of the ones unlocked so far: the newest one
+  // if it has just been unlocked, otherwise a random one different from the last.
   exampleFor(letter) {
-    const all = WORDS.filter((w) => w.letter === letter);
+    const all = WORDS.filter((w) => w.letter === letter).slice(0, progress.examplesFor(letter));
+    const isNew = all.length > (this.examplesSeen[letter] ?? all.length);
+    this.examplesSeen[letter] = all.length;
     const fresh = all.filter((w) => w.picture !== this.lastPicture[letter]);
-    const example = Phaser.Utils.Array.GetRandom(fresh.length ? fresh : all);
+    const example = isNew ? all.at(-1) : Phaser.Utils.Array.GetRandom(fresh.length ? fresh : all);
     this.lastPicture[letter] = example.picture;
     return example;
   }
@@ -160,6 +226,10 @@ class LettersScene extends Phaser.Scene {
   }
 
   ask({ first = false } = {}) {
+    this.prompts += 1;
+    if (this.mode === 'ask' && !this.hinted && this.prompts === TIP_AFTER_PROMPTS) {
+      this.tipTimer = this.time.delayedCall(TIP_DELAY_MS, () => this.giveAway());
+    }
     if (this.mode === 'intro' && first) say(NEW_LETTER, this.question());
     else say(this.question());
     // without a voice, show the question (without giving the letter away)
@@ -185,6 +255,15 @@ class LettersScene extends Phaser.Scene {
     });
   }
 
+  // Shows which letter it is. Needing this counts as not knowing the letter.
+  giveAway() {
+    this.tipTimer?.remove();
+    if (this.state !== 'asking' || this.hinted) return;
+    this.showHint(this.current.letter);
+    if (!this.recorded) progress.record(this.current.letter, false);
+    this.recorded = true;
+  }
+
   begin() {
     unlockAudio();
     this.nextRound();
@@ -199,7 +278,10 @@ class LettersScene extends Phaser.Scene {
     if (this.mode === 'ask') this.recent = [letter, ...this.recent].slice(0, 3);
 
     this.state = 'asking';
+    this.prompts = 0;
     this.misses = 0;
+    this.tipTimer?.remove();
+    this.recorded = false;
     this.feedback.setText('');
     this.caption.setText(this.mode === 'intro' ? this.current.word : '');
     this.badge.setVisible(this.mode === 'intro');
@@ -213,6 +295,7 @@ class LettersScene extends Phaser.Scene {
   pause() {
     stopSpeaking();
     this.repeatTimer?.remove();
+    this.tipTimer?.remove();
     this.nextTimer?.remove();
   }
 
@@ -233,7 +316,8 @@ class LettersScene extends Phaser.Scene {
 
     const correct = letter === this.current.letter;
     // Only the first key of a normal question counts as evidence of what is known.
-    if (this.mode === 'ask' && this.misses === 0) progress.record(this.current.letter, correct);
+    if (this.mode === 'ask' && !this.recorded) progress.record(this.current.letter, correct);
+    this.recorded = true;
     if (correct) this.onRight(letter);
     else this.onWrong(letter);
   }
@@ -247,9 +331,11 @@ class LettersScene extends Phaser.Scene {
   onRight(letter) {
     this.state = 'celebrating';
     this.repeatTimer.remove();
+    this.tipTimer?.remove();
     if (this.mode === 'intro') {
       progress.introduce(letter); // from now on it is asked like the others
-    } else {
+    } else if (!this.hinted) {
+      // no star when the answer had to be given away
       this.score += 1;
       this.updateCounter();
       this.tweens.add({ targets: this.counter, scale: 1.4, duration: 150, yoyo: true });
@@ -269,11 +355,12 @@ class LettersScene extends Phaser.Scene {
     this.showFeedback(letter, '❌', RED);
     this.tweens.add({ targets: this.feedback, alpha: 0, delay: 900, duration: 300 });
     this.tweens.add({ targets: this.picture, x: CARD.x + 12, duration: 50, yoyo: true, repeat: 3, onComplete: () => this.picture.setX(CARD.x) });
-    // stuck: show which letter it is
-    if (this.mode === 'ask' && this.misses === HINT_AFTER_MISSES) this.showHint(this.current.letter);
+    if (this.mode === 'ask' && this.misses >= TIP_AFTER_MISSES) this.giveAway();
     this.scheduleRepeat(1300); // ask again shortly after a miss
   }
 }
+
+addFullscreenButton();
 
 new Phaser.Game({
   type: Phaser.AUTO,
