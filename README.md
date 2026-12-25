@@ -18,6 +18,10 @@ npm run preview  # serve the build
 
 The home page (`index.html`) links to each game.
 
+## Publishing
+
+Every push to `main` builds the games and publishes them at <https://sortega.github.io/mario-games/> (`.github/workflows/pages.yml`). This needs **Settings > Pages > Source** set to **GitHub Actions** in the repository.
+
 ## Controls
 
 - **Drone**: arrow keys or a gamepad stick to fly, Enter (or any gamepad button) to switch the motor on and off.

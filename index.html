@@ -8,8 +8,10 @@
     <script>
       // Some servers (Vite's among them) answer any address they don't know with
       // this page. From such an address the relative links below point nowhere,
-      // so go to the real home page first.
-      if (!/^\/(index\.html)?$/.test(location.pathname)) location.replace('/');
+      // so go to the real home page first. Vite fills in the folder the site is
+      // served from: "/" normally, "/mario-games/" on GitHub Pages.
+      const home = '%BASE_URL%';
+      if (![home, `${home}index.html`].includes(location.pathname)) location.replace(home);
     </script>
     <style>
       body {

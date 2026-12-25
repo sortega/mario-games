@@ -24,6 +24,7 @@ Small browser games for a young child. Phaser 4 + Vite, plain JavaScript (ES mod
   - `voces.html` — dev-only page to listen to every clip
 - `games/shared/fullscreen.js` — the full-screen button (also keeps the screen awake while full screen); every game calls `addFullscreenButton()`
 - `scripts/generate-voices.mjs` — records the clips with ElevenLabs
+- `.github/workflows/pages.yml` — publishes to GitHub Pages on every push to `main`. The site is served from `/mario-games/`, so never write addresses that start at `/`; keep them relative or use Vite's base URL
 
 ## Adding a game
 
