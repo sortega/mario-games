@@ -4,7 +4,8 @@ import { WELL_DONE, NEW_LETTER, questionFor } from './phrases.js';
 import { ART } from './art.js';
 import { sfx, say, stopSpeaking, canSpeak, unlockAudio } from './sound.js';
 import * as progress from './progress.js';
-import { initSettings, isSettingsOpen } from './settings.js';
+import { initSettings, isSettingsOpen, renderVoyager } from './settings.js';
+import * as voyager from './voyager.js';
 import { addFullscreenButton } from '../shared/fullscreen.js';
 
 const W = 960;
@@ -164,6 +165,7 @@ class LettersScene extends Phaser.Scene {
       onOpen: () => this.pause(),
       onClose: () => this.resume(),
     });
+    voyager.initVoyager({ letterFromKey, onChange: renderVoyager });
 
     if (import.meta.env.DEV) window.__letras = this; // handy for poking at the game from the console
   }
@@ -193,6 +195,7 @@ class LettersScene extends Phaser.Scene {
   // (or hides both, with an empty letter).
   showHint(letter) {
     this.hinted = Boolean(letter);
+    voyager.hint(letter); // the same key on the real keyboard, if it can light up
     this.hintBig.setText(letter);
     this.hintSmall.setText(letter.toLowerCase());
     for (const part of [this.keyboard, this.keyLight, this.keyLabel]) part.setVisible(this.hinted);
@@ -270,10 +273,11 @@ class LettersScene extends Phaser.Scene {
   }
 
   nextRound() {
-    // When everything in play is learned, present a new letter instead of asking.
+    // When everything in play is learned, bring in another letter. Any letter coming up
+    // for the first time is presented with its answer on screen, and does not count.
     const newLetter = progress.nextIntroduction();
-    this.mode = newLetter ? 'intro' : 'ask';
     const letter = newLetter ?? progress.chooseLetter(this.recent);
+    this.mode = newLetter || progress.isNew(letter) ? 'intro' : 'ask';
     this.current = this.exampleFor(letter);
     if (this.mode === 'ask') this.recent = [letter, ...this.recent].slice(0, 3);
 
@@ -343,6 +347,8 @@ class LettersScene extends Phaser.Scene {
     sfx.success();
     say(WELL_DONE);
     this.showFeedback(letter, '✅', GREEN);
+    voyager.hint('');
+    voyager.flash(voyager.GREEN, 1200);
     this.caption.setText(this.current.word);
     this.tweens.add({ targets: this.picture, y: CARD.y - 30, duration: 180, yoyo: true, repeat: 1, ease: 'Sine.easeOut' });
     this.nextTimer = this.time.delayedCall(2000, () => this.nextRound());
@@ -353,6 +359,7 @@ class LettersScene extends Phaser.Scene {
     sfx.reject();
     stopSpeaking();
     this.showFeedback(letter, '❌', RED);
+    voyager.flash(voyager.RED, 600);
     this.tweens.add({ targets: this.feedback, alpha: 0, delay: 900, duration: 300 });
     this.tweens.add({ targets: this.picture, x: CARD.x + 12, duration: 50, yoyo: true, repeat: 3, onComplete: () => this.picture.setX(CARD.x) });
     if (this.mode === 'ask' && this.misses >= TIP_AFTER_MISSES) this.giveAway();

@@ -19,6 +19,7 @@ Small browser games for a young child. Phaser 4 + Vite, plain JavaScript (ES mod
   - `progress.js` — per-letter Bayesian (Beta) model of what the child knows, saved in `localStorage`
   - `sound.js` — sound effects and voice playback (recorded clip, else browser speech)
   - `settings.js` — HTML settings panel over the game
+  - `voyager.js` — lights up keys on a ZSA Voyager keyboard over WebHID (Chrome/Edge only, optional); learns the keyboard's layout from key presses
   - `art.js` — hand-drawn pictures for words that have no emoji
   - `audio/` — recorded mp3 clips plus `manifest.json` (phrase -> file); generated, committed
   - `voces.html` — dev-only page to listen to every clip

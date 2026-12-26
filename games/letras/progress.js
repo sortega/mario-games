@@ -22,10 +22,12 @@ const INTRO_ORDER = [
   'S', 'R', 'N', 'D', 'L', 'C', 'T', 'M', 'P', 'B', 'G', 'V', 'Y', 'Q', 'H', 'F', 'Z', 'J', 'Ñ', 'X', 'W', 'K',
 ];
 
-export const LEARNED = 0.9; // a letter becomes "learned" when it reaches this level...
-const RELAPSE = 0.75; // ...and stays learned unless it falls below this one. Without the
+// A letter becomes "learned" when it reaches this level: 3 right answers in a row for
+// a letter never missed, 7 after a single early mistake...
+export const LEARNED = 0.85;
+const RELAPSE = 0.6; // ...and stays learned unless it falls below this one. Without the
 // gap, one slip on any letter would keep blocking new letters once many are in play.
-const FORGET = 0.92; // weight kept by past answers each time a new one arrives
+const FORGET = 0.85; // weight kept by past answers each time a new one arrives
 const PRIOR = 0.5; // Beta(0.5, 0.5): "we know nothing yet"
 const RANDOM_PICK = 0.2; // share of questions chosen purely at random
 const RECENCY_PENALTY = [0.3, 0.15]; // for the letter asked 2 and 3 questions ago
@@ -36,12 +38,17 @@ const UNLOCK_STREAK = 3;
 const exampleCount = (letter) => WORDS.filter((w) => w.letter === letter).length;
 
 function freshLetter(letter) {
-  return { right: 0, wrong: 0, tries: 0, streak: 0, examples: 1, learned: false, inScope: INITIAL.includes(letter), manualOff: false };
+  return { right: 0, wrong: 0, tries: 0, streak: 0, examples: 1, learned: false, introduced: false, inScope: INITIAL.includes(letter), manualOff: false };
 }
 
 function freshState() {
   return { letters: Object.fromEntries(ALPHABET.map((l) => [l, freshLetter(l)])) };
 }
+
+// These three come before load(), which runs as soon as the file is read and needs them.
+const alpha = (s) => PRIOR + s.right;
+const beta = (s) => PRIOR + s.wrong;
+const level = (s) => alpha(s) / (alpha(s) + beta(s));
 
 function load() {
   const state = freshState();
@@ -56,8 +63,11 @@ function load() {
       }
       if (Number.isInteger(s.examples) && s.examples >= 1) target.examples = Math.min(s.examples, exampleCount(letter));
       target.inScope = Boolean(s.inScope);
-      target.learned = Boolean(s.learned);
+      // also counts letters that got there under an earlier, stricter LEARNED
+      target.learned = Boolean(s.learned) || level(target) >= LEARNED;
       target.manualOff = Boolean(s.manualOff);
+      // progress saved before this was noted down: a letter already asked is not new
+      target.introduced = Boolean(s.introduced ?? target.tries > 0);
     }
   } catch {
     // unreadable or blocked storage: start fresh
@@ -75,10 +85,6 @@ function save() {
     // storage full or blocked: keep playing without saving
   }
 }
-
-const alpha = (s) => PRIOR + s.right;
-const beta = (s) => PRIOR + s.wrong;
-const level = (s) => alpha(s) / (alpha(s) + beta(s));
 
 // --- reading the state ---
 
@@ -133,6 +139,7 @@ export function setInScope(letter, on) {
 // After the "new letter" screen.
 export function introduce(letter) {
   state.letters[letter].inScope = true;
+  state.letters[letter].introduced = true;
   save();
 }
 
@@ -143,7 +150,13 @@ export function reset() {
 
 // --- choosing ---
 
-// The next letter to introduce, or null if the current ones are not all
+// Has this letter never been presented yet? True at first for every letter, also the
+// starting ones and those switched on by hand.
+export function isNew(letter) {
+  return !state.letters[letter].introduced;
+}
+
+// The next letter to bring in, or null if the current ones are not all
 // learned yet (or there is nothing left to introduce).
 export function nextIntroduction() {
   if (!scope().every((l) => state.letters[l].learned)) return null;

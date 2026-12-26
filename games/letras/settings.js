@@ -1,12 +1,15 @@
 // The settings menu: a plain HTML panel on top of the game.
 
 import { ALPHABET, info, setInScope, reset } from './progress.js';
+import * as voyager from './voyager.js';
 
 const gear = document.getElementById('settings-open');
 const panel = document.getElementById('settings');
 const grid = document.getElementById('settings-letters');
 const closeButton = document.getElementById('settings-close');
 const resetButton = document.getElementById('settings-reset');
+const voyagerButton = document.getElementById('settings-voyager');
+const voyagerNote = document.getElementById('settings-voyager-note');
 
 let handlers = { onOpen() {}, onClose() {} };
 let resetArmed = false;
@@ -34,6 +37,29 @@ function render() {
   );
 }
 
+// The button that connects the light-up keyboard. Hidden in browsers that can't do it.
+export function renderVoyager(problem = '') {
+  const connected = voyager.isConnected();
+  voyagerButton.hidden = !voyager.isSupported();
+  voyagerButton.textContent = connected ? '⌨️ Desconectar Voyager' : '⌨️ Iluminar teclado Voyager';
+  voyagerNote.textContent =
+    problem ||
+    (connected
+      ? 'Teclado conectado. Si sus letras no están en orden QWERTY (o tiene Ñ), escribe cada una dos veces, despacio, para que el juego aprenda dónde están.'
+      : '');
+  voyagerNote.hidden = !voyagerNote.textContent;
+}
+
+async function toggleVoyager() {
+  try {
+    await (voyager.isConnected() ? voyager.disconnect() : voyager.connect());
+    renderVoyager();
+  } catch (error) {
+    console.warn('Voyager:', error);
+    renderVoyager('No se ha podido conectar con el teclado. Cierra Keymapp u otros programas que lo usen y prueba otra vez.');
+  }
+}
+
 function disarmReset() {
   resetArmed = false;
   resetButton.textContent = 'Borrar progreso';
@@ -47,6 +73,7 @@ function open() {
   if (isSettingsOpen()) return;
   disarmReset();
   render();
+  renderVoyager();
   panel.hidden = false;
   handlers.onOpen();
 }
@@ -69,6 +96,10 @@ export function initSettings(newHandlers) {
   });
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') close();
+  });
+  voyagerButton.addEventListener('click', () => {
+    voyagerButton.blur(); // so typing letters afterwards does not press it again
+    toggleVoyager();
   });
   // asks twice before wiping everything
   resetButton.addEventListener('click', () => {
