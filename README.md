@@ -29,7 +29,7 @@ Every push to `main` builds the games and publishes them at <https://sortega.git
 
 ### Lighting up a ZSA Voyager (Letras)
 
-In Chrome or Edge, Letras can light the keys of a [ZSA Voyager](https://www.zsa.io/voyager): the key to press blinks blue whenever the tip is on screen, and the whole keyboard flashes green for a right answer and red for a wrong key. Open the settings (gear button), press **Iluminar teclado Voyager** and pick the keyboard. The browser normally remembers the permission.
+In Chrome or Edge, Letras can light the keys of a [ZSA Voyager](https://www.zsa.io/voyager): the key to press blinks blue, with a faint glow around it, whenever the tip is on screen, and the whole keyboard flashes green for a right answer and red for a wrong key. Open the settings (gear button), press **Iluminar teclado Voyager** and pick the keyboard. The browser normally remembers the permission.
 
 - It starts out assuming QWERTY and learns the real place of each letter once it has been typed twice, so on another layout type every letter twice, slowly. Ñ has no light until then.
 - The other keys go dark while the game is in front; the usual lights come back when you switch away. If they ever don't, unplug the keyboard and plug it in again.

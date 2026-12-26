@@ -19,6 +19,7 @@ const KEY_DOWN = 6; // column, row
 const OFF = [0, 0, 0];
 const HINT_BRIGHT = [0, 70, 255];
 const HINT_DIM = [0, 10, 40];
+const HINT_GLOW = [0, 6, 24]; // the keys around it: steady and faint, so the blinking one stands out
 const BLINK_MS = 500;
 export const GREEN = [0, 255, 0];
 export const RED = [255, 0, 0];
@@ -56,6 +57,23 @@ const LED_AT = {};
   .join(' ')
   .split(' ')
   .forEach((place, led) => (LED_AT[place] = led));
+
+// The keys touching this one, diagonals included. Each half is 4 rows of 6 keys, numbered
+// row by row; the thumb keys and the other half are too far away to count.
+function neighboursOf(led) {
+  const half = led < 26 ? 0 : 26; // first light of this half
+  const place = led - half;
+  if (place >= 24) return []; // a thumb key
+  const row = Math.floor(place / 6);
+  const column = place % 6;
+  const found = [];
+  for (let r = Math.max(0, row - 1); r <= Math.min(3, row + 1); r++) {
+    for (let c = Math.max(0, column - 1); c <= Math.min(5, column + 1); c++) {
+      if (r !== row || c !== column) found.push(half + r * 6 + c);
+    }
+  }
+  return found;
+}
 
 // --- Learning the layout ---------------------------------------------------------------
 // People rearrange the letters on these keyboards, so we learn where they really are:
@@ -143,7 +161,10 @@ function draw() {
   if (!keyboard || !document.hasFocus() || document.hidden) return;
   const wanted = new Map();
   const led = hintLetter && !flashed ? ledFor(hintLetter) : undefined; // a flash covers the hint
-  if (led !== undefined) wanted.set(led, bright ? HINT_BRIGHT : HINT_DIM);
+  if (led !== undefined) {
+    for (const near of neighboursOf(led)) wanted.set(near, HINT_GLOW);
+    wanted.set(led, bright ? HINT_BRIGHT : HINT_DIM);
+  }
 
   // Dark except for flashes, so that the one key of the hint stands out.
   const wantedBackground = flashed ?? OFF;
@@ -163,7 +184,7 @@ function giveLightsBack() {
   inControl = false;
 }
 
-// Blinks a letter's key until called again. An empty letter turns it off.
+// Blinks a letter's key, with a faint glow around it, until called again. An empty letter turns it off.
 export function hint(letter) {
   hintLetter = letter;
   bright = true;
